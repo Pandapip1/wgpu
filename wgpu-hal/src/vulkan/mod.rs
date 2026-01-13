@@ -1154,7 +1154,8 @@ impl Fence {
         Ok(())
     }
 }
-
+pub static WAIT_SEMAPHORES: Mutex<Vec<vk::Semaphore>> = Mutex::new(Vec::new());
+pub static SIGNAL_SEMAPHORES: Mutex<Vec<vk::Semaphore>> = Mutex::new(Vec::new());
 impl crate::Queue for Queue {
     type A = Api;
 
@@ -1170,6 +1171,15 @@ impl crate::Queue for Queue {
         let mut wait_semaphores = Vec::new();
         let mut signal_semaphores = Vec::new();
         let mut signal_values = Vec::new();
+
+        for sem in WAIT_SEMAPHORES.lock().drain(..) {
+            wait_stage_masks.push(vk::PipelineStageFlags::TOP_OF_PIPE);
+            wait_semaphores.push(sem);
+        }
+        for sem in SIGNAL_SEMAPHORES.lock().drain(..) {
+            signal_semaphores.push(sem);
+            signal_values.push(!0);
+        }
 
         // Double check that the same swapchain image isn't being given to us multiple times,
         // as that will deadlock when we try to lock them all.
