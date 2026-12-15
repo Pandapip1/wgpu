@@ -55,6 +55,7 @@ mod texture_view_creation;
 mod transfer;
 mod vertex_formats;
 mod vertex_indices;
+mod workgroup_layout;
 mod write_texture;
 mod zero_init_texture_after_discard;
 
