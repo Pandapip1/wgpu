@@ -319,7 +319,7 @@ impl NumericType {
 /// never synthesizes new struct types, so `LocalType` has nothing for that.
 ///
 /// Each `LocalType` variant should be handled identically to its analogous
-/// `TypeInner` variant. You can use the [`LocalType::from_inner`] function to
+/// `TypeInner` variant. You can use the [`Writer::localtype_from_inner`] function to
 /// help with this, by converting everything possible to a `LocalType` before
 /// inspecting it.
 ///
@@ -356,7 +356,7 @@ enum LocalType {
         class: spirv::StorageClass,
     },
     Pointer {
-        base: Handle<crate::Type>,
+        base: Word,
         class: spirv::StorageClass,
     },
     Image(LocalImageType),
@@ -420,52 +420,6 @@ impl From<LocalType> for LookupType {
 struct LookupFunctionType {
     parameter_type_ids: Vec<Word>,
     return_type_id: Word,
-}
-
-impl LocalType {
-    fn from_inner(inner: &crate::TypeInner) -> Option<Self> {
-        Some(match *inner {
-            crate::TypeInner::Scalar(_)
-            | crate::TypeInner::Atomic(_)
-            | crate::TypeInner::Vector { .. }
-            | crate::TypeInner::Matrix { .. } => {
-                // We expect `NumericType::from_inner` to handle all
-                // these cases, so unwrap.
-                LocalType::Numeric(NumericType::from_inner(inner).unwrap())
-            }
-            crate::TypeInner::Pointer { base, space } => LocalType::Pointer {
-                base,
-                class: helpers::map_storage_class(space),
-            },
-            crate::TypeInner::ValuePointer {
-                size: Some(size),
-                scalar,
-                space,
-            } => LocalType::LocalPointer {
-                base: NumericType::Vector { size, scalar },
-                class: helpers::map_storage_class(space),
-            },
-            crate::TypeInner::ValuePointer {
-                size: None,
-                scalar,
-                space,
-            } => LocalType::LocalPointer {
-                base: NumericType::Scalar(scalar),
-                class: helpers::map_storage_class(space),
-            },
-            crate::TypeInner::Image {
-                dim,
-                arrayed,
-                class,
-            } => LocalType::Image(LocalImageType::from_inner(dim, arrayed, class)),
-            crate::TypeInner::Sampler { comparison: _ } => LocalType::Sampler,
-            crate::TypeInner::AccelerationStructure => LocalType::AccelerationStructure,
-            crate::TypeInner::RayQuery => LocalType::RayQuery,
-            crate::TypeInner::Array { .. }
-            | crate::TypeInner::Struct { .. }
-            | crate::TypeInner::BindingArray { .. } => return None,
-        })
-    }
 }
 
 #[derive(Debug)]
@@ -718,8 +672,12 @@ impl BlockContext<'_> {
             .get_constant_scalar(crate::Literal::I32(scope as _))
     }
 
-    fn get_pointer_id(&mut self, handle: Handle<crate::Type>, class: spirv::StorageClass) -> Word {
-        self.writer.get_pointer_id(handle, class)
+    fn get_handle_pointer_type_id(
+        &mut self,
+        handle: Handle<crate::Type>,
+        class: spirv::StorageClass,
+    ) -> Word {
+        self.writer.get_handle_pointer_type_id(handle, class)
     }
 }
 

@@ -2,9 +2,9 @@ use super::{
     block::DebugInfoInner,
     helpers::{contains_builtin, global_needs_wrapper, map_storage_class},
     Block, BlockContext, CachedConstant, CachedExpressions, DebugInfo, EntryPointContext, Error,
-    Function, FunctionArgument, GlobalVariable, IdGenerator, Instruction, LocalType, LocalVariable,
-    LogicalLayout, LookupFunctionType, LookupType, NumericType, Options, PhysicalLayout,
-    PipelineOptions, ResultMember, Writer, WriterFlags, BITS_PER_BYTE,
+    Function, FunctionArgument, GlobalVariable, IdGenerator, Instruction, LocalImageType,
+    LocalType, LocalVariable, LogicalLayout, LookupFunctionType, LookupType, NumericType, Options,
+    PhysicalLayout, PipelineOptions, ResultMember, Writer, WriterFlags, BITS_PER_BYTE,
 };
 use crate::{
     arena::{Handle, HandleVec, UniqueArena},
@@ -205,7 +205,7 @@ impl Writer {
         match *tr {
             TypeResolution::Handle(ty_handle) => LookupType::Handle(ty_handle),
             TypeResolution::Value(ref inner) => {
-                LookupType::Local(LocalType::from_inner(inner).unwrap())
+                LookupType::Local(self.localtype_from_inner(inner).unwrap())
             }
         }
     }
@@ -215,15 +215,21 @@ impl Writer {
         self.get_type_id(lookup_ty)
     }
 
-    pub(super) fn get_pointer_id(
+    pub(super) fn get_handle_type_id(&mut self, handle: Handle<crate::Type>) -> Word {
+        self.get_type_id(LookupType::Handle(handle))
+    }
+
+    pub(super) fn get_pointer_type_id(&mut self, base: Word, class: spirv::StorageClass) -> Word {
+        self.get_type_id(LookupType::Local(LocalType::Pointer { base, class }))
+    }
+
+    pub(super) fn get_handle_pointer_type_id(
         &mut self,
-        handle: Handle<crate::Type>,
+        base: Handle<crate::Type>,
         class: spirv::StorageClass,
     ) -> Word {
-        self.get_type_id(LookupType::Local(LocalType::Pointer {
-            base: handle,
-            class,
-        }))
+        let base_id = self.get_handle_type_id(base);
+        self.get_pointer_type_id(base_id, class)
     }
 
     /// Return a SPIR-V type for a pointer to `resolution`.
@@ -236,7 +242,7 @@ impl Writer {
         class: spirv::StorageClass,
     ) -> Word {
         match *resolution {
-            TypeResolution::Handle(handle) => self.get_pointer_id(handle, class),
+            TypeResolution::Handle(handle) => self.get_handle_pointer_type_id(handle, class),
             TypeResolution::Value(ref inner) => {
                 let base = NumericType::from_inner(inner).unwrap();
                 self.get_type_id(LookupType::Local(LocalType::LocalPointer { base, class }))
@@ -294,6 +300,60 @@ impl Writer {
         self.get_type_id(local_type.into())
     }
 
+    /// Return `inner` as a `LocalType`, if that's possible.
+    ///
+    /// If `inner` can be represented as a `LocalType`, return
+    /// `Some(local_type)`.
+    ///
+    /// Otherwise, return `None`. In this case, the type must always be looked
+    /// up using a `LookupType::Handle`.
+    fn localtype_from_inner(&mut self, inner: &crate::TypeInner) -> Option<LocalType> {
+        Some(match *inner {
+            crate::TypeInner::Scalar(_)
+            | crate::TypeInner::Atomic(_)
+            | crate::TypeInner::Vector { .. }
+            | crate::TypeInner::Matrix { .. } => {
+                // We expect `NumericType::from_inner` to handle all
+                // these cases, so unwrap.
+                LocalType::Numeric(NumericType::from_inner(inner).unwrap())
+            }
+            crate::TypeInner::Pointer { base, space } => {
+                let base_type_id = self.get_handle_type_id(base);
+                LocalType::Pointer {
+                    base: base_type_id,
+                    class: map_storage_class(space),
+                }
+            }
+            crate::TypeInner::ValuePointer {
+                size: Some(size),
+                scalar,
+                space,
+            } => LocalType::LocalPointer {
+                base: NumericType::Vector { size, scalar },
+                class: map_storage_class(space),
+            },
+            crate::TypeInner::ValuePointer {
+                size: None,
+                scalar,
+                space,
+            } => LocalType::LocalPointer {
+                base: NumericType::Scalar(scalar),
+                class: map_storage_class(space),
+            },
+            crate::TypeInner::Image {
+                dim,
+                arrayed,
+                class,
+            } => LocalType::Image(LocalImageType::from_inner(dim, arrayed, class)),
+            crate::TypeInner::Sampler { comparison: _ } => LocalType::Sampler,
+            crate::TypeInner::AccelerationStructure => LocalType::AccelerationStructure,
+            crate::TypeInner::RayQuery => LocalType::RayQuery,
+            crate::TypeInner::Array { .. }
+            | crate::TypeInner::Struct { .. }
+            | crate::TypeInner::BindingArray { .. } => return None,
+        })
+    }
+
     pub(super) fn decorate(&mut self, id: Word, decoration: spirv::Decoration, operands: &[Word]) {
         self.annotations
             .push(Instruction::decorate(id, decoration, operands));
@@ -324,7 +384,8 @@ impl Writer {
             let class = spirv::StorageClass::Input;
             let handle_ty = ir_module.types[argument.ty].inner.is_handle();
             let argument_type_id = match handle_ty {
-                true => self.get_pointer_id(argument.ty, spirv::StorageClass::UniformConstant),
+                true => self
+                    .get_handle_pointer_type_id(argument.ty, spirv::StorageClass::UniformConstant),
                 false => self.get_type_id(LookupType::Handle(argument.ty)),
             };
 
@@ -555,7 +616,7 @@ impl Writer {
                         gv.handle_id = id;
                     } else if global_needs_wrapper(ir_module, var) {
                         let class = map_storage_class(var.space);
-                        let pointer_type_id = self.get_pointer_id(var.ty, class);
+                        let pointer_type_id = self.get_handle_pointer_type_id(var.ty, class);
                         let index_id = self.get_index_constant(0);
                         let id = self.id_gen.next();
                         prelude.body.push(Instruction::access_chain(
@@ -616,7 +677,7 @@ impl Writer {
             let init_word = variable.init.map(|constant| context.cached[constant]);
             let pointer_type_id = context
                 .writer
-                .get_pointer_id(variable.ty, spirv::StorageClass::Function);
+                .get_handle_pointer_type_id(variable.ty, spirv::StorageClass::Function);
             let instruction = Instruction::variable(
                 pointer_type_id,
                 id,
@@ -907,10 +968,7 @@ impl Writer {
                 let base_id = self.get_type_id(LookupType::Local(LocalType::Numeric(base)));
                 Instruction::type_pointer(id, class, base_id)
             }
-            LocalType::Pointer { base, class } => {
-                let type_id = self.get_type_id(LookupType::Handle(base));
-                Instruction::type_pointer(id, class, type_id)
-            }
+            LocalType::Pointer { base, class } => Instruction::type_pointer(id, class, base),
             LocalType::Image(image) => {
                 let local_type = LocalType::Numeric(NumericType::Scalar(image.sampled_type));
                 let type_id = self.get_type_id(LookupType::Local(local_type));
@@ -949,7 +1007,7 @@ impl Writer {
         // because some types which map to the same LocalType have different
         // capability requirements. See https://github.com/gfx-rs/wgpu/issues/5569
         self.request_type_capabilities(&ty.inner)?;
-        let id = if let Some(local) = LocalType::from_inner(&ty.inner) {
+        let id = if let Some(local) = self.localtype_from_inner(&ty.inner) {
             // This type can be represented as a `LocalType`, so check if we've
             // already written an instruction for it. If not, do so now, with
             // `write_type_declaration_local`.
@@ -1438,7 +1496,7 @@ impl Writer {
         binding: &crate::Binding,
     ) -> Result<Word, Error> {
         let id = self.id_gen.next();
-        let pointer_type_id = self.get_pointer_id(ty, class);
+        let pointer_type_id = self.get_handle_pointer_type_id(ty, class);
         Instruction::variable(pointer_type_id, id, class, None)
             .to_words(&mut self.logical_layout.declarations);
 
@@ -1771,7 +1829,7 @@ impl Writer {
             if substitute_inner_type_lookup.is_some() {
                 inner_type_id
             } else {
-                self.get_pointer_id(global_variable.ty, class)
+                self.get_handle_pointer_type_id(global_variable.ty, class)
             }
         };
 
