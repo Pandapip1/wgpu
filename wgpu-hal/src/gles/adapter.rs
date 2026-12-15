@@ -1212,6 +1212,15 @@ impl crate::Adapter for super::Adapter {
                 composite_alpha_modes: vec![wgt::CompositeAlphaMode::Opaque], //TODO
                 maximum_frame_latency: 2..=2, //TODO, unused currently
                 current_extent: None,
+                extents: wgt::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                }..=wgt::Extent3d {
+                    width: self.shared.limits.max_texture_dimension_2d,
+                    height: self.shared.limits.max_texture_dimension_2d,
+                    depth_or_array_layers: 1,
+                },
                 usage: crate::TextureUses::COLOR_TARGET,
             })
         } else {

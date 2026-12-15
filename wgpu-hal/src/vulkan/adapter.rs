@@ -2330,6 +2330,18 @@ impl crate::Adapter for super::Adapter {
             None
         };
 
+        let min_extent = wgt::Extent3d {
+            width: caps.min_image_extent.width,
+            height: caps.min_image_extent.height,
+            depth_or_array_layers: 1,
+        };
+
+        let max_extent = wgt::Extent3d {
+            width: caps.max_image_extent.width,
+            height: caps.max_image_extent.height,
+            depth_or_array_layers: caps.max_image_array_layers,
+        };
+
         let raw_present_modes = {
             profiling::scope!("vkGetPhysicalDeviceSurfacePresentModesKHR");
             match unsafe {
@@ -2374,6 +2386,7 @@ impl crate::Adapter for super::Adapter {
             // See https://github.com/gfx-rs/wgpu/issues/2869
             maximum_frame_latency: (caps.min_image_count - 1)..=(max_image_count - 1), // Note this can't underflow since both `min_image_count` is at least one and we already patched `max_image_count`.
             current_extent,
+            extents: min_extent..=max_extent,
             usage: conv::map_vk_image_usage(caps.supported_usage_flags),
             present_modes: raw_present_modes
                 .into_iter()

@@ -824,6 +824,15 @@ impl crate::Adapter for super::Adapter {
             // See https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgidevice1-setmaximumframelatency
             maximum_frame_latency: 1..=16,
             current_extent,
+            extents: wgt::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            }..=wgt::Extent3d {
+                width: Direct3D12::D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION,
+                height: Direct3D12::D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION,
+                depth_or_array_layers: 1,
+            },
             usage: crate::TextureUses::COLOR_TARGET
                 | crate::TextureUses::COPY_SRC
                 | crate::TextureUses::COPY_DST,
