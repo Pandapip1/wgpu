@@ -3,8 +3,9 @@ Implementations for `BlockContext` methods.
 */
 
 use super::{
-    index::BoundsCheckResult, selection::Selection, Block, BlockContext, Dimension, Error,
-    Instruction, LocalType, LookupType, NumericType, ResultMember, Writer, WriterFlags,
+    helpers::map_storage_class, index::BoundsCheckResult, memory_layout::type_has_explicit_layout,
+    selection::Selection, Block, BlockContext, Dimension, Error, Function, Instruction, LocalType,
+    LookupType, NumericType, ResultMember, Writer, WriterFlags,
 };
 use crate::{arena::Handle, proc::index::GuardedIndex, Statement};
 use spirv::Word;
@@ -272,6 +273,16 @@ impl BlockContext<'_> {
             .contains_key(&expr_handle);
 
         if self.fun_info[expr_handle].ref_count == 0 && !is_named_expression {
+            return Ok(());
+        }
+        // Uncompacted IR (e.g. `glsl-in` culling statements after `return;` without compacting
+        // `expressions`) can leave dead pointer chains with `ref_count > 0` for an unused global
+        // (`fun_info[g].is_empty()`); skip before `get_expression_type_id` emits a stray pointer type.
+        if self
+            .ir_function
+            .originating_global(expr_handle)
+            .is_some_and(|g| self.fun_info[g].is_empty())
+        {
             return Ok(());
         }
 
@@ -1435,9 +1446,12 @@ impl BlockContext<'_> {
                 id
             }
             crate::Expression::LocalVariable(variable) => self.function.variables[&variable].id,
-            crate::Expression::Load { pointer } => {
-                self.write_checked_load(pointer, block, AccessTypeAdjustment::None, result_type_id)?
-            }
+            crate::Expression::Load { pointer } => self.write_checked_load(
+                pointer,
+                block,
+                AccessTypeAdjustment::None,
+                Some(result_type_id),
+            )?,
             crate::Expression::FunctionArgument(index) => self.function.parameter_id(index),
             crate::Expression::CallResult(_)
             | crate::Expression::AtomicResult { .. }
@@ -1978,13 +1992,67 @@ impl BlockContext<'_> {
         }
     }
 
+    /// If `pointer`'s physical SPIR-V pointee type uses an implicit layout clone,
+    /// return `Some((base, canonical_type_id, memory_type_id))`.
+    ///
+    /// Inspects `fun_info` directly without reading `self.cached`, so it is safe to
+    /// call before `write_access_chain` materializes deferred pointer expressions.
+    fn implicit_pointer_remap(
+        &mut self,
+        pointer: Handle<crate::Expression>,
+    ) -> Option<(Handle<crate::Type>, Word, Word)> {
+        if !self.writer.layout.enabled {
+            return None;
+        }
+        let crate::TypeInner::Pointer { base, space } =
+            *self.fun_info[pointer].ty.inner_with(&self.ir_module.types)
+        else {
+            // `ValuePointer` pointees are scalars or vectors, which never
+            // require memory-layout remapping.
+            return None;
+        };
+        if !self.writer.uses_implicit_layout(map_storage_class(space))
+            || !type_has_explicit_layout(&self.ir_module.types[base].inner, &self.ir_module.types)
+        {
+            return None;
+        }
+        let canonical_type_id = self.writer.get_handle_type_id(base);
+        let memory_type_id = self.writer.get_implicit_layout_type_id(canonical_type_id);
+        debug_assert_ne!(canonical_type_id, memory_type_id);
+        Some((base, canonical_type_id, memory_type_id))
+    }
+
+    /// Emit a checked load from `pointer` into canonical `Some(result_type_id)`, or
+    /// keep its implicit memory layout type when `result_type_id` is `None` (selected by
+    /// [`Self::direct_store_target`] so the immediately following store consumes it directly).
     fn write_checked_load(
         &mut self,
         pointer: Handle<crate::Expression>,
         block: &mut Block,
         access_type_adjustment: AccessTypeAdjustment,
-        result_type_id: Word,
+        result_type_id: Option<Word>,
     ) -> Result<Word, Error> {
+        let (load_type_id, merge_type_id) = match result_type_id {
+            Some(result_type_id) => {
+                let load_type_id = match access_type_adjustment {
+                    AccessTypeAdjustment::IntroducePointer(class) => {
+                        self.writer.get_memory_type_id(result_type_id, class)
+                    }
+                    AccessTypeAdjustment::None => self
+                        .implicit_pointer_remap(pointer)
+                        .map_or(result_type_id, |(_, _, memory)| memory),
+                };
+                (load_type_id, result_type_id)
+            }
+            None => {
+                debug_assert!(matches!(access_type_adjustment, AccessTypeAdjustment::None));
+                let (_, _, memory_type_id) = self
+                    .implicit_pointer_remap(pointer)
+                    .expect("direct_store_target guarantees an implicit-layout pointer");
+                (memory_type_id, memory_type_id)
+            }
+        };
+
         match self.write_access_chain(pointer, block, access_type_adjustment)? {
             ExpressionPointer::Ready { pointer_id } => {
                 let id = self.gen_id();
@@ -2003,36 +2071,51 @@ impl BlockContext<'_> {
                     let scope_constant_id = self.get_scope_constant(scope as u32);
                     let semantics_id = self.get_index_constant(semantics.bits());
                     Instruction::atomic_load(
-                        result_type_id,
+                        load_type_id,
                         id,
                         pointer_id,
                         scope_constant_id,
                         semantics_id,
                     )
                 } else {
-                    Instruction::load(result_type_id, id, pointer_id, None)
+                    Instruction::load(load_type_id, id, pointer_id, None)
                 };
                 block.body.push(instruction);
-                Ok(id)
+                Ok(self.writer.convert_layout_runtime_value(
+                    load_type_id,
+                    merge_type_id,
+                    id,
+                    self.function,
+                    block,
+                ))
             }
             ExpressionPointer::Conditional { condition, access } => {
                 //TODO: support atomics?
+                // Pass `merge_type_id` as the merge type so the out-of-bounds
+                // path yields `OpConstantNull(merge_type_id)` directly without
+                // running layout conversion on zero.
                 let value = self.write_conditional_indexed_load(
-                    result_type_id,
+                    merge_type_id,
                     condition,
                     block,
-                    move |id_gen, block| {
+                    move |writer, function, block| {
                         // The in-bounds path. Perform the access and the load.
                         let pointer_id = access.result_id.unwrap();
-                        let value_id = id_gen.next();
+                        let value_id = writer.id_gen.next();
                         block.body.push(access);
                         block.body.push(Instruction::load(
-                            result_type_id,
+                            load_type_id,
                             value_id,
                             pointer_id,
                             None,
                         ));
-                        value_id
+                        writer.convert_layout_runtime_value(
+                            load_type_id,
+                            merge_type_id,
+                            value_id,
+                            function,
+                            block,
+                        )
                     },
                 );
                 Ok(value)
@@ -2041,6 +2124,11 @@ impl BlockContext<'_> {
     }
 
     fn spill_to_internal_variable(&mut self, base: Handle<crate::Expression>, block: &mut Block) {
+        let canonical_type_id = self.get_expression_type_id(&self.fun_info[base].ty);
+        let memory_type_id = self
+            .writer
+            .get_memory_type_id(canonical_type_id, spirv::StorageClass::Function);
+
         // Generate an internal variable of the appropriate type for `base`.
         let variable_id = self.writer.id_gen.next();
         let pointer_type_id = self
@@ -2056,7 +2144,13 @@ impl BlockContext<'_> {
             ),
         };
 
-        let base_id = self.cached[base];
+        let base_id = self.writer.convert_layout_value(
+            canonical_type_id,
+            memory_type_id,
+            self.cached[base],
+            self.function,
+            block,
+        );
         block
             .body
             .push(Instruction::store(variable.id, base_id, None));
@@ -2100,7 +2194,7 @@ impl BlockContext<'_> {
                 access,
                 block,
                 AccessTypeAdjustment::IntroducePointer(spirv::StorageClass::Function),
-                result_type_id,
+                Some(result_type_id),
             )
         }
     }
@@ -2277,6 +2371,68 @@ impl BlockContext<'_> {
     ///
     /// [`Break`]: Statement::Break
     /// [`Continue`]: Statement::Continue
+    /// When the next statement in `naga_block` is a `Statement::Store` into an
+    /// implicit-layout composite and its `value` is a single-use `Load` from a space
+    /// sharing the same implicit-layout clone (same class, or cross-class among
+    /// `Workgroup` and on SPIR-V 1.5+ `Function`/`Private`),
+    /// return `(store_value, src_pointer)` so `write_block` keeps the loaded
+    /// implicit-layout value without an `implicit -> canonical -> implicit` round-trip.
+    fn direct_store_target(
+        &self,
+        naga_block: &crate::Block,
+        statement_index: usize,
+    ) -> Option<(Handle<crate::Expression>, Handle<crate::Expression>)> {
+        if !self.writer.layout.enabled {
+            return None;
+        }
+        let Some(&Statement::Store {
+            pointer: dst_pointer,
+            value: store_value,
+        }) = naga_block.get(statement_index + 1)
+        else {
+            return None;
+        };
+        if self.fun_info[store_value].ref_count != 1 {
+            return None;
+        }
+        let crate::Expression::Load {
+            pointer: src_pointer,
+        } = self.ir_function.expressions[store_value]
+        else {
+            return None;
+        };
+        let crate::TypeInner::Pointer {
+            base: dst_base,
+            space: dst_space,
+        } = *self.fun_info[dst_pointer]
+            .ty
+            .inner_with(&self.ir_module.types)
+        else {
+            return None;
+        };
+        let crate::TypeInner::Pointer {
+            base: src_base,
+            space: src_space,
+        } = *self.fun_info[src_pointer]
+            .ty
+            .inner_with(&self.ir_module.types)
+        else {
+            return None;
+        };
+        (src_base == dst_base
+            && self
+                .writer
+                .uses_implicit_layout(map_storage_class(dst_space))
+            && self
+                .writer
+                .uses_implicit_layout(map_storage_class(src_space))
+            && type_has_explicit_layout(
+                &self.ir_module.types[dst_base].inner,
+                &self.ir_module.types,
+            ))
+        .then_some((store_value, src_pointer))
+    }
+
     fn write_block(
         &mut self,
         label_id: Word,
@@ -2286,7 +2442,8 @@ impl BlockContext<'_> {
         debug_info: Option<&DebugInfoInner>,
     ) -> Result<BlockExitDisposition, Error> {
         let mut block = Block::new(label_id);
-        for (statement, span) in naga_block.span_iter() {
+        let mut direct_store_value: Option<Handle<crate::Expression>> = None;
+        for (statement_index, (statement, span)) in naga_block.span_iter().enumerate() {
             if let (Some(debug_info), false) = (
                 debug_info,
                 matches!(
@@ -2306,13 +2463,32 @@ impl BlockContext<'_> {
                     loc.line_position,
                 ));
             };
+            let prev_direct_store = direct_store_value.take();
             match *statement {
                 Statement::Emit(ref range) => {
+                    let direct_store = self.direct_store_target(naga_block, statement_index);
                     for handle in range.clone() {
                         // omit const expressions as we've already cached those
-                        if !self.expression_constness.is_const(handle) {
-                            self.cache_expression_value(handle, &mut block)?;
+                        if self.expression_constness.is_const(handle) {
+                            continue;
                         }
+                        // Emitting in place at `handle` preserves evaluation order within `range`,
+                        // and `ref_count == 1` guarantees no other expression (including the
+                        // store's destination pointer) reads the non-canonical ID cached at `handle`.
+                        if let Some((_, src_pointer)) =
+                            direct_store.filter(|&(store_value, _)| handle == store_value)
+                        {
+                            let id = self.write_checked_load(
+                                src_pointer,
+                                &mut block,
+                                AccessTypeAdjustment::None,
+                                None,
+                            )?;
+                            self.cached[handle] = id;
+                            direct_store_value = Some(handle);
+                            continue;
+                        }
+                        self.cache_expression_value(handle, &mut block)?;
                     }
                 }
                 Statement::Block(ref block_statements) => {
@@ -2605,13 +2781,49 @@ impl BlockContext<'_> {
                     self.writer.write_barrier(flags, &mut block);
                 }
                 Statement::Store { pointer, value } => {
-                    let value_id = self.cached[value];
+                    let layout_conversion = if prev_direct_store == Some(value) {
+                        None
+                    } else {
+                        self.implicit_pointer_remap(pointer).map(
+                            |(dst_base, canonical_type_id, memory_type_id)| {
+                                // Equivalent arrays with distinct `Type::name` (e.g. WGSL `alias`
+                                // or `spv-in` `OpName`) have distinct canonical `OpTypeArray` IDs.
+                                let source_type_id = match self.fun_info[value].ty.handle() {
+                                    Some(val_ty) if val_ty != dst_base => {
+                                        self.writer.get_handle_type_id(val_ty)
+                                    }
+                                    _ => canonical_type_id,
+                                };
+                                (source_type_id, memory_type_id)
+                            },
+                        )
+                    };
+                    let raw_value_id = self.cached[value];
+                    // Defer layout conversion into the active store block so conditional stores
+                    // under `ReadZeroSkipWrite` skip layout conversion when the store is out of
+                    // bounds.
+                    let convert_store_value =
+                        |writer: &mut Writer, function: &mut Function, target_block: &mut Block| {
+                            match layout_conversion {
+                                Some((source_type_id, memory_type_id)) => writer
+                                    .convert_layout_value(
+                                        source_type_id,
+                                        memory_type_id,
+                                        raw_value_id,
+                                        function,
+                                        target_block,
+                                    ),
+                                None => raw_value_id,
+                            }
+                        };
                     match self.write_access_chain(
                         pointer,
                         &mut block,
                         AccessTypeAdjustment::None,
                     )? {
                         ExpressionPointer::Ready { pointer_id } => {
+                            let value_id =
+                                convert_store_value(self.writer, self.function, &mut block);
                             let atomic_space = match *self.fun_info[pointer]
                                 .ty
                                 .inner_with(&self.ir_module.types)
@@ -2646,6 +2858,8 @@ impl BlockContext<'_> {
                             // The in-bounds path. Perform the access and the store.
                             let pointer_id = access.result_id.unwrap();
                             selection.block().body.push(access);
+                            let value_id =
+                                convert_store_value(self.writer, self.function, selection.block());
                             selection
                                 .block()
                                 .body
@@ -2941,43 +3155,13 @@ impl BlockContext<'_> {
                     self.writer
                         .write_barrier(crate::Barrier::WORK_GROUP, &mut block);
                     let result_type_id = self.get_expression_type_id(&self.fun_info[result].ty);
-                    // Embed the body of
-                    match self.write_access_chain(
+                    let id = self.write_checked_load(
                         pointer,
                         &mut block,
                         AccessTypeAdjustment::None,
-                    )? {
-                        ExpressionPointer::Ready { pointer_id } => {
-                            let id = self.gen_id();
-                            block.body.push(Instruction::load(
-                                result_type_id,
-                                id,
-                                pointer_id,
-                                None,
-                            ));
-                            self.cached[result] = id;
-                        }
-                        ExpressionPointer::Conditional { condition, access } => {
-                            self.cached[result] = self.write_conditional_indexed_load(
-                                result_type_id,
-                                condition,
-                                &mut block,
-                                move |id_gen, block| {
-                                    // The in-bounds path. Perform the access and the load.
-                                    let pointer_id = access.result_id.unwrap();
-                                    let value_id = id_gen.next();
-                                    block.body.push(access);
-                                    block.body.push(Instruction::load(
-                                        result_type_id,
-                                        value_id,
-                                        pointer_id,
-                                        None,
-                                    ));
-                                    value_id
-                                },
-                            )
-                        }
-                    }
+                        Some(result_type_id),
+                    )?;
+                    self.cached[result] = id;
                     self.writer
                         .write_barrier(crate::Barrier::WORK_GROUP, &mut block);
                 }

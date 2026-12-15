@@ -10,6 +10,7 @@ mod image;
 mod index;
 mod instructions;
 mod layout;
+mod memory_layout;
 mod ray;
 mod recyclable;
 mod selection;
@@ -20,6 +21,7 @@ pub use spirv::{Capability, SourceLanguage};
 
 use crate::arena::{Handle, HandleVec};
 use crate::proc::{BoundsCheckPolicies, TypeResolution};
+use memory_layout::LayoutTables;
 
 use spirv::Word;
 use std::ops;
@@ -178,6 +180,12 @@ struct Function {
     /// [`ExpressionInfo::ref_count`]: crate::valid::ExpressionInfo
     /// [`spilled_composites`]: Function::spilled_composites
     access_uses: crate::FastHashMap<Handle<crate::Expression>, usize>,
+
+    /// Temporary `StorageClass::Function` variables keyed by SPIR-V value type ID,
+    /// reused across `*Function`-pointer layout conversion helper calls.
+    layout_temporaries: crate::FastIndexMap<Word, LocalVariable>,
+
+    layout_loop_counters: Vec<LocalVariable>,
 
     blocks: Vec<TerminatedBlock>,
     entry_point_context: Option<EntryPointContext>,
@@ -708,6 +716,7 @@ pub struct Writer {
     void_type: Word,
     //TODO: convert most of these into vectors, addressable by handle indices
     lookup_type: crate::FastHashMap<LookupType, Word>,
+    layout: LayoutTables,
     lookup_function: crate::FastHashMap<Handle<crate::Function>, Word>,
     lookup_function_type: crate::FastHashMap<LookupFunctionType, Word>,
     /// Indexed by const-expression handle indexes
