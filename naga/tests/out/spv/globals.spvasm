@@ -1,7 +1,7 @@
 ; SPIR-V
 ; Version: 1.1
 ; Generator: rspirv
-; Bound: 174
+; Bound: 173
 OpCapability Shader
 OpExtension "SPV_KHR_storage_buffer_storage_class"
 %1 = OpExtInstImport "GLSL.std.450"
@@ -149,7 +149,6 @@ OpDecorate %116 BuiltIn LocalInvocationId
 %159 = OpConstant  %7  4
 %161 = OpTypePointer StorageBuffer %4
 %172 = OpConstant  %23  2
-%173 = OpConstant  %7  256
 %53 = OpFunction  %2  None %54
 %52 = OpFunctionParameter  %8
 %51 = OpLabel
@@ -251,6 +250,6 @@ OpStore %168 %107
 %170 = OpConvertUToF  %4  %169
 %171 = OpAccessChain  %128  %26 %149
 OpStore %171 %170
-OpAtomicStore %28 %172 %173 %18
+OpAtomicStore %28 %172 %60 %18
 OpReturn
 OpFunctionEnd

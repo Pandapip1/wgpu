@@ -1,7 +1,7 @@
 ; SPIR-V
 ; Version: 1.1
 ; Generator: rspirv
-; Bound: 189
+; Bound: 187
 OpCapability Shader
 OpExtension "SPV_KHR_storage_buffer_storage_class"
 %1 = OpExtInstImport "GLSL.std.450"
@@ -62,11 +62,9 @@ OpDecorate %25 BuiltIn LocalInvocationId
 %45 = OpTypeBool
 %44 = OpTypeVector %45 3
 %50 = OpConstant  %3  264
-%52 = OpConstant  %3  64
-%53 = OpTypePointer StorageBuffer %4
-%57 = OpConstant  %4  2
-%58 = OpConstant  %3  256
-%59 = OpTypePointer Workgroup %4
+%52 = OpTypePointer StorageBuffer %4
+%56 = OpConstant  %4  2
+%57 = OpTypePointer Workgroup %4
 %28 = OpFunction  %2  None %29
 %24 = OpLabel
 %27 = OpLoad  %8  %25
@@ -88,153 +86,153 @@ OpBranch %48
 OpControlBarrier %6 %6 %50
 OpBranch %51
 %51 = OpLabel
-OpAtomicStore %32 %38 %52 %37
-%54 = OpAccessChain  %53  %34 %37
-OpAtomicStore %54 %38 %52 %38
-%55 = OpAccessChain  %30  %36 %31
-OpAtomicStore %55 %38 %52 %37
-%56 = OpAccessChain  %53  %36 %37 %37
-OpAtomicStore %56 %38 %52 %38
-OpAtomicStore %18 %57 %58 %37
-%60 = OpAccessChain  %59  %20 %37
-OpAtomicStore %60 %57 %58 %38
-%61 = OpAccessChain  %19  %22 %31
-OpAtomicStore %61 %57 %58 %37
-%62 = OpAccessChain  %59  %22 %37 %37
-OpAtomicStore %62 %57 %58 %38
+OpAtomicStore %32 %38 %31 %37
+%53 = OpAccessChain  %52  %34 %37
+OpAtomicStore %53 %38 %31 %38
+%54 = OpAccessChain  %30  %36 %31
+OpAtomicStore %54 %38 %31 %37
+%55 = OpAccessChain  %52  %36 %37 %37
+OpAtomicStore %55 %38 %31 %38
+OpAtomicStore %18 %56 %31 %37
+%58 = OpAccessChain  %57  %20 %37
+OpAtomicStore %58 %56 %31 %38
+%59 = OpAccessChain  %19  %22 %31
+OpAtomicStore %59 %56 %31 %37
+%60 = OpAccessChain  %57  %22 %37 %37
+OpAtomicStore %60 %56 %31 %38
 OpControlBarrier %6 %6 %50
-%63 = OpAtomicLoad  %3  %32 %38 %52
-%64 = OpAccessChain  %53  %34 %37
-%65 = OpAtomicLoad  %4  %64 %38 %52
-%66 = OpAccessChain  %30  %36 %31
-%67 = OpAtomicLoad  %3  %66 %38 %52
-%68 = OpAccessChain  %53  %36 %37 %37
-%69 = OpAtomicLoad  %4  %68 %38 %52
-%70 = OpAtomicLoad  %3  %18 %57 %58
-%71 = OpAccessChain  %59  %20 %37
-%72 = OpAtomicLoad  %4  %71 %57 %58
-%73 = OpAccessChain  %19  %22 %31
-%74 = OpAtomicLoad  %3  %73 %57 %58
-%75 = OpAccessChain  %59  %22 %37 %37
-%76 = OpAtomicLoad  %4  %75 %57 %58
+%61 = OpAtomicLoad  %3  %32 %38 %31
+%62 = OpAccessChain  %52  %34 %37
+%63 = OpAtomicLoad  %4  %62 %38 %31
+%64 = OpAccessChain  %30  %36 %31
+%65 = OpAtomicLoad  %3  %64 %38 %31
+%66 = OpAccessChain  %52  %36 %37 %37
+%67 = OpAtomicLoad  %4  %66 %38 %31
+%68 = OpAtomicLoad  %3  %18 %56 %31
+%69 = OpAccessChain  %57  %20 %37
+%70 = OpAtomicLoad  %4  %69 %56 %31
+%71 = OpAccessChain  %19  %22 %31
+%72 = OpAtomicLoad  %3  %71 %56 %31
+%73 = OpAccessChain  %57  %22 %37 %37
+%74 = OpAtomicLoad  %4  %73 %56 %31
 OpControlBarrier %6 %6 %50
-%77 = OpAtomicIAdd  %3  %32 %38 %52 %37
-%79 = OpAccessChain  %53  %34 %37
-%78 = OpAtomicIAdd  %4  %79 %38 %52 %38
-%81 = OpAccessChain  %30  %36 %31
-%80 = OpAtomicIAdd  %3  %81 %38 %52 %37
-%83 = OpAccessChain  %53  %36 %37 %37
-%82 = OpAtomicIAdd  %4  %83 %38 %52 %38
-%84 = OpAtomicIAdd  %3  %18 %57 %58 %37
-%86 = OpAccessChain  %59  %20 %37
-%85 = OpAtomicIAdd  %4  %86 %57 %58 %38
-%88 = OpAccessChain  %19  %22 %31
-%87 = OpAtomicIAdd  %3  %88 %57 %58 %37
-%90 = OpAccessChain  %59  %22 %37 %37
-%89 = OpAtomicIAdd  %4  %90 %57 %58 %38
+%75 = OpAtomicIAdd  %3  %32 %38 %31 %37
+%77 = OpAccessChain  %52  %34 %37
+%76 = OpAtomicIAdd  %4  %77 %38 %31 %38
+%79 = OpAccessChain  %30  %36 %31
+%78 = OpAtomicIAdd  %3  %79 %38 %31 %37
+%81 = OpAccessChain  %52  %36 %37 %37
+%80 = OpAtomicIAdd  %4  %81 %38 %31 %38
+%82 = OpAtomicIAdd  %3  %18 %56 %31 %37
+%84 = OpAccessChain  %57  %20 %37
+%83 = OpAtomicIAdd  %4  %84 %56 %31 %38
+%86 = OpAccessChain  %19  %22 %31
+%85 = OpAtomicIAdd  %3  %86 %56 %31 %37
+%88 = OpAccessChain  %57  %22 %37 %37
+%87 = OpAtomicIAdd  %4  %88 %56 %31 %38
 OpControlBarrier %6 %6 %50
-%91 = OpAtomicISub  %3  %32 %38 %52 %37
-%93 = OpAccessChain  %53  %34 %37
-%92 = OpAtomicISub  %4  %93 %38 %52 %38
-%95 = OpAccessChain  %30  %36 %31
-%94 = OpAtomicISub  %3  %95 %38 %52 %37
-%97 = OpAccessChain  %53  %36 %37 %37
-%96 = OpAtomicISub  %4  %97 %38 %52 %38
-%98 = OpAtomicISub  %3  %18 %57 %58 %37
-%100 = OpAccessChain  %59  %20 %37
-%99 = OpAtomicISub  %4  %100 %57 %58 %38
-%102 = OpAccessChain  %19  %22 %31
-%101 = OpAtomicISub  %3  %102 %57 %58 %37
-%104 = OpAccessChain  %59  %22 %37 %37
-%103 = OpAtomicISub  %4  %104 %57 %58 %38
+%89 = OpAtomicISub  %3  %32 %38 %31 %37
+%91 = OpAccessChain  %52  %34 %37
+%90 = OpAtomicISub  %4  %91 %38 %31 %38
+%93 = OpAccessChain  %30  %36 %31
+%92 = OpAtomicISub  %3  %93 %38 %31 %37
+%95 = OpAccessChain  %52  %36 %37 %37
+%94 = OpAtomicISub  %4  %95 %38 %31 %38
+%96 = OpAtomicISub  %3  %18 %56 %31 %37
+%98 = OpAccessChain  %57  %20 %37
+%97 = OpAtomicISub  %4  %98 %56 %31 %38
+%100 = OpAccessChain  %19  %22 %31
+%99 = OpAtomicISub  %3  %100 %56 %31 %37
+%102 = OpAccessChain  %57  %22 %37 %37
+%101 = OpAtomicISub  %4  %102 %56 %31 %38
 OpControlBarrier %6 %6 %50
-%105 = OpAtomicUMax  %3  %32 %38 %52 %37
-%107 = OpAccessChain  %53  %34 %37
-%106 = OpAtomicSMax  %4  %107 %38 %52 %38
-%109 = OpAccessChain  %30  %36 %31
-%108 = OpAtomicUMax  %3  %109 %38 %52 %37
-%111 = OpAccessChain  %53  %36 %37 %37
-%110 = OpAtomicSMax  %4  %111 %38 %52 %38
-%112 = OpAtomicUMax  %3  %18 %57 %58 %37
-%114 = OpAccessChain  %59  %20 %37
-%113 = OpAtomicSMax  %4  %114 %57 %58 %38
-%116 = OpAccessChain  %19  %22 %31
-%115 = OpAtomicUMax  %3  %116 %57 %58 %37
-%118 = OpAccessChain  %59  %22 %37 %37
-%117 = OpAtomicSMax  %4  %118 %57 %58 %38
+%103 = OpAtomicUMax  %3  %32 %38 %31 %37
+%105 = OpAccessChain  %52  %34 %37
+%104 = OpAtomicSMax  %4  %105 %38 %31 %38
+%107 = OpAccessChain  %30  %36 %31
+%106 = OpAtomicUMax  %3  %107 %38 %31 %37
+%109 = OpAccessChain  %52  %36 %37 %37
+%108 = OpAtomicSMax  %4  %109 %38 %31 %38
+%110 = OpAtomicUMax  %3  %18 %56 %31 %37
+%112 = OpAccessChain  %57  %20 %37
+%111 = OpAtomicSMax  %4  %112 %56 %31 %38
+%114 = OpAccessChain  %19  %22 %31
+%113 = OpAtomicUMax  %3  %114 %56 %31 %37
+%116 = OpAccessChain  %57  %22 %37 %37
+%115 = OpAtomicSMax  %4  %116 %56 %31 %38
 OpControlBarrier %6 %6 %50
-%119 = OpAtomicUMin  %3  %32 %38 %52 %37
-%121 = OpAccessChain  %53  %34 %37
-%120 = OpAtomicSMin  %4  %121 %38 %52 %38
-%123 = OpAccessChain  %30  %36 %31
-%122 = OpAtomicUMin  %3  %123 %38 %52 %37
-%125 = OpAccessChain  %53  %36 %37 %37
-%124 = OpAtomicSMin  %4  %125 %38 %52 %38
-%126 = OpAtomicUMin  %3  %18 %57 %58 %37
-%128 = OpAccessChain  %59  %20 %37
-%127 = OpAtomicSMin  %4  %128 %57 %58 %38
-%130 = OpAccessChain  %19  %22 %31
-%129 = OpAtomicUMin  %3  %130 %57 %58 %37
-%132 = OpAccessChain  %59  %22 %37 %37
-%131 = OpAtomicSMin  %4  %132 %57 %58 %38
+%117 = OpAtomicUMin  %3  %32 %38 %31 %37
+%119 = OpAccessChain  %52  %34 %37
+%118 = OpAtomicSMin  %4  %119 %38 %31 %38
+%121 = OpAccessChain  %30  %36 %31
+%120 = OpAtomicUMin  %3  %121 %38 %31 %37
+%123 = OpAccessChain  %52  %36 %37 %37
+%122 = OpAtomicSMin  %4  %123 %38 %31 %38
+%124 = OpAtomicUMin  %3  %18 %56 %31 %37
+%126 = OpAccessChain  %57  %20 %37
+%125 = OpAtomicSMin  %4  %126 %56 %31 %38
+%128 = OpAccessChain  %19  %22 %31
+%127 = OpAtomicUMin  %3  %128 %56 %31 %37
+%130 = OpAccessChain  %57  %22 %37 %37
+%129 = OpAtomicSMin  %4  %130 %56 %31 %38
 OpControlBarrier %6 %6 %50
-%133 = OpAtomicAnd  %3  %32 %38 %52 %37
-%135 = OpAccessChain  %53  %34 %37
-%134 = OpAtomicAnd  %4  %135 %38 %52 %38
-%137 = OpAccessChain  %30  %36 %31
-%136 = OpAtomicAnd  %3  %137 %38 %52 %37
-%139 = OpAccessChain  %53  %36 %37 %37
-%138 = OpAtomicAnd  %4  %139 %38 %52 %38
-%140 = OpAtomicAnd  %3  %18 %57 %58 %37
-%142 = OpAccessChain  %59  %20 %37
-%141 = OpAtomicAnd  %4  %142 %57 %58 %38
-%144 = OpAccessChain  %19  %22 %31
-%143 = OpAtomicAnd  %3  %144 %57 %58 %37
-%146 = OpAccessChain  %59  %22 %37 %37
-%145 = OpAtomicAnd  %4  %146 %57 %58 %38
+%131 = OpAtomicAnd  %3  %32 %38 %31 %37
+%133 = OpAccessChain  %52  %34 %37
+%132 = OpAtomicAnd  %4  %133 %38 %31 %38
+%135 = OpAccessChain  %30  %36 %31
+%134 = OpAtomicAnd  %3  %135 %38 %31 %37
+%137 = OpAccessChain  %52  %36 %37 %37
+%136 = OpAtomicAnd  %4  %137 %38 %31 %38
+%138 = OpAtomicAnd  %3  %18 %56 %31 %37
+%140 = OpAccessChain  %57  %20 %37
+%139 = OpAtomicAnd  %4  %140 %56 %31 %38
+%142 = OpAccessChain  %19  %22 %31
+%141 = OpAtomicAnd  %3  %142 %56 %31 %37
+%144 = OpAccessChain  %57  %22 %37 %37
+%143 = OpAtomicAnd  %4  %144 %56 %31 %38
 OpControlBarrier %6 %6 %50
-%147 = OpAtomicOr  %3  %32 %38 %52 %37
-%149 = OpAccessChain  %53  %34 %37
-%148 = OpAtomicOr  %4  %149 %38 %52 %38
-%151 = OpAccessChain  %30  %36 %31
-%150 = OpAtomicOr  %3  %151 %38 %52 %37
-%153 = OpAccessChain  %53  %36 %37 %37
-%152 = OpAtomicOr  %4  %153 %38 %52 %38
-%154 = OpAtomicOr  %3  %18 %57 %58 %37
-%156 = OpAccessChain  %59  %20 %37
-%155 = OpAtomicOr  %4  %156 %57 %58 %38
-%158 = OpAccessChain  %19  %22 %31
-%157 = OpAtomicOr  %3  %158 %57 %58 %37
-%160 = OpAccessChain  %59  %22 %37 %37
-%159 = OpAtomicOr  %4  %160 %57 %58 %38
+%145 = OpAtomicOr  %3  %32 %38 %31 %37
+%147 = OpAccessChain  %52  %34 %37
+%146 = OpAtomicOr  %4  %147 %38 %31 %38
+%149 = OpAccessChain  %30  %36 %31
+%148 = OpAtomicOr  %3  %149 %38 %31 %37
+%151 = OpAccessChain  %52  %36 %37 %37
+%150 = OpAtomicOr  %4  %151 %38 %31 %38
+%152 = OpAtomicOr  %3  %18 %56 %31 %37
+%154 = OpAccessChain  %57  %20 %37
+%153 = OpAtomicOr  %4  %154 %56 %31 %38
+%156 = OpAccessChain  %19  %22 %31
+%155 = OpAtomicOr  %3  %156 %56 %31 %37
+%158 = OpAccessChain  %57  %22 %37 %37
+%157 = OpAtomicOr  %4  %158 %56 %31 %38
 OpControlBarrier %6 %6 %50
-%161 = OpAtomicXor  %3  %32 %38 %52 %37
-%163 = OpAccessChain  %53  %34 %37
-%162 = OpAtomicXor  %4  %163 %38 %52 %38
-%165 = OpAccessChain  %30  %36 %31
-%164 = OpAtomicXor  %3  %165 %38 %52 %37
-%167 = OpAccessChain  %53  %36 %37 %37
-%166 = OpAtomicXor  %4  %167 %38 %52 %38
-%168 = OpAtomicXor  %3  %18 %57 %58 %37
-%170 = OpAccessChain  %59  %20 %37
-%169 = OpAtomicXor  %4  %170 %57 %58 %38
-%172 = OpAccessChain  %19  %22 %31
-%171 = OpAtomicXor  %3  %172 %57 %58 %37
-%174 = OpAccessChain  %59  %22 %37 %37
-%173 = OpAtomicXor  %4  %174 %57 %58 %38
-%175 = OpAtomicExchange  %3  %32 %38 %52 %37
-%177 = OpAccessChain  %53  %34 %37
-%176 = OpAtomicExchange  %4  %177 %38 %52 %38
-%179 = OpAccessChain  %30  %36 %31
-%178 = OpAtomicExchange  %3  %179 %38 %52 %37
-%181 = OpAccessChain  %53  %36 %37 %37
-%180 = OpAtomicExchange  %4  %181 %38 %52 %38
-%182 = OpAtomicExchange  %3  %18 %57 %58 %37
-%184 = OpAccessChain  %59  %20 %37
-%183 = OpAtomicExchange  %4  %184 %57 %58 %38
-%186 = OpAccessChain  %19  %22 %31
-%185 = OpAtomicExchange  %3  %186 %57 %58 %37
-%188 = OpAccessChain  %59  %22 %37 %37
-%187 = OpAtomicExchange  %4  %188 %57 %58 %38
+%159 = OpAtomicXor  %3  %32 %38 %31 %37
+%161 = OpAccessChain  %52  %34 %37
+%160 = OpAtomicXor  %4  %161 %38 %31 %38
+%163 = OpAccessChain  %30  %36 %31
+%162 = OpAtomicXor  %3  %163 %38 %31 %37
+%165 = OpAccessChain  %52  %36 %37 %37
+%164 = OpAtomicXor  %4  %165 %38 %31 %38
+%166 = OpAtomicXor  %3  %18 %56 %31 %37
+%168 = OpAccessChain  %57  %20 %37
+%167 = OpAtomicXor  %4  %168 %56 %31 %38
+%170 = OpAccessChain  %19  %22 %31
+%169 = OpAtomicXor  %3  %170 %56 %31 %37
+%172 = OpAccessChain  %57  %22 %37 %37
+%171 = OpAtomicXor  %4  %172 %56 %31 %38
+%173 = OpAtomicExchange  %3  %32 %38 %31 %37
+%175 = OpAccessChain  %52  %34 %37
+%174 = OpAtomicExchange  %4  %175 %38 %31 %38
+%177 = OpAccessChain  %30  %36 %31
+%176 = OpAtomicExchange  %3  %177 %38 %31 %37
+%179 = OpAccessChain  %52  %36 %37 %37
+%178 = OpAtomicExchange  %4  %179 %38 %31 %38
+%180 = OpAtomicExchange  %3  %18 %56 %31 %37
+%182 = OpAccessChain  %57  %20 %37
+%181 = OpAtomicExchange  %4  %182 %56 %31 %38
+%184 = OpAccessChain  %19  %22 %31
+%183 = OpAtomicExchange  %3  %184 %56 %31 %37
+%186 = OpAccessChain  %57  %22 %37 %37
+%185 = OpAtomicExchange  %4  %186 %56 %31 %38
 OpReturn
 OpFunctionEnd
