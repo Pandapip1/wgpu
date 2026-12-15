@@ -518,7 +518,11 @@ pub trait RenderBundleInterface: CommonTraits {}
 pub trait SurfaceInterface: CommonTraits {
     fn get_capabilities(&self, adapter: &DispatchAdapter) -> wgt::SurfaceCapabilities;
 
-    fn configure(&self, device: &DispatchDevice, config: &crate::SurfaceConfiguration);
+    fn configure(
+        &self,
+        device: &DispatchDevice,
+        config: &crate::SurfaceConfiguration,
+    ) -> crate::SurfaceConfiguration;
     fn get_current_texture(
         &self,
     ) -> (

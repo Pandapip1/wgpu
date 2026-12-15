@@ -3674,7 +3674,11 @@ impl dispatch::SurfaceInterface for WebSurface {
         }
     }
 
-    fn configure(&self, device: &dispatch::DispatchDevice, config: &crate::SurfaceConfiguration) {
+    fn configure(
+        &self,
+        device: &dispatch::DispatchDevice,
+        config: &crate::SurfaceConfiguration,
+    ) -> crate::SurfaceConfiguration {
         let device = device.as_webgpu();
 
         match self.canvas {
@@ -3713,6 +3717,7 @@ impl dispatch::SurfaceInterface for WebSurface {
             .collect::<js_sys::Array>();
         mapped.set_view_formats(&mapped_view_formats);
         self.context.configure(&mapped).unwrap();
+        config.clone()
     }
 
     fn get_current_texture(

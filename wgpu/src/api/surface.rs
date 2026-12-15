@@ -75,16 +75,20 @@ impl Surface<'_> {
 
     /// Initializes [`Surface`] for presentation.
     ///
+    /// `config.width` and `config.height` are clamped to the extents the surface
+    /// supports. Textures returned by [`Surface::get_current_texture`] have the
+    /// clamped size.
+    ///
     /// # Panics
     ///
     /// - A old [`SurfaceTexture`] is still alive referencing an old surface.
     /// - Texture format requested is unsupported on the surface.
     /// - `config.width` or `config.height` is zero.
     pub fn configure(&self, device: &Device, config: &SurfaceConfiguration) {
-        self.inner.configure(&device.inner, config);
+        let applied_config = self.inner.configure(&device.inner, config);
 
         let mut conf = self.config.lock();
-        *conf = Some(config.clone());
+        *conf = Some(applied_config);
     }
 
     /// Returns the next texture to be presented by the swapchain for drawing.

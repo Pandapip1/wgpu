@@ -72,7 +72,7 @@ pub fn op_webgpu_surface_configure(
         desired_maximum_frame_latency: 2,
     };
 
-    let err = instance.surface_configure(surface, device, &conf);
+    let err = instance.surface_configure(surface, device, &conf).err();
 
     Ok(WebGpuResult::maybe_err(err))
 }

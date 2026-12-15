@@ -142,9 +142,9 @@ fn main() {
                                         resize_config = Some(config);
                                         target.exit();
                                     } else {
-                                        let error =
-                                            global.surface_configure(surface, device, &config);
-                                        if let Some(e) = error {
+                                        if let Err(e) =
+                                            global.surface_configure(surface, device, &config)
+                                        {
                                             panic!("{:?}", e);
                                         }
                                     }
@@ -180,8 +180,7 @@ fn main() {
                         }
                         WindowEvent::Resized(_) => {
                             if let Some(config) = resize_config.take() {
-                                let error = global.surface_configure(surface, device, &config);
-                                if let Some(e) = error {
+                                if let Err(e) = global.surface_configure(surface, device, &config) {
                                     panic!("{:?}", e);
                                 }
                             }

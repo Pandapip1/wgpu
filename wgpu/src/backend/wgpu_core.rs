@@ -3423,16 +3423,24 @@ impl dispatch::SurfaceInterface for CoreSurface {
             .unwrap_or_default()
     }
 
-    fn configure(&self, device: &dispatch::DispatchDevice, config: &crate::SurfaceConfiguration) {
+    fn configure(
+        &self,
+        device: &dispatch::DispatchDevice,
+        config: &crate::SurfaceConfiguration,
+    ) -> crate::SurfaceConfiguration {
         let device = device.as_core();
 
-        let error = self.context.0.surface_configure(self.id, device.id, config);
-        if let Some(e) = error {
-            self.context
-                .handle_error_nolabel(&device.error_sink, e, "Surface::configure");
-        } else {
-            *self.configured_device.lock() = Some(device.id);
-            *self.error_sink.lock() = Some(device.error_sink.clone());
+        match self.context.0.surface_configure(self.id, device.id, config) {
+            Ok(applied_config) => {
+                *self.configured_device.lock() = Some(device.id);
+                *self.error_sink.lock() = Some(device.error_sink.clone());
+                applied_config
+            }
+            Err(e) => {
+                self.context
+                    .handle_error_nolabel(&device.error_sink, e, "Surface::configure");
+                config.clone()
+            }
         }
     }
 
